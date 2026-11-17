@@ -1,0 +1,18 @@
+{
+  "project": "JSON \"Parser\" v1.0",
+  "path": "C:\\Users\\Admin\\file.json",
+  "active": true,
+  "deleted": false,
+  "error": null,
+  "metrics": {
+    "count": 0,
+    "negative": -42,
+    "pi": 3.14159,
+    "scientific": 1.5e-4
+  },
+  "tags": ["python", "", "a, b: {c}"],
+  "nested": [
+    {},
+    {"empty_list": [], "deep": {"ok": true}}
+  ]
+}
