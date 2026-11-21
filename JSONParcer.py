@@ -1,23 +1,32 @@
 class JSONParcer:
+    # ЕСКЕЙП СИМВОЛЫ, ПРИМЕНЯЕТСЯ В parse_string
     ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
 
+    # pos текущий указатель, text сам текст, text_length длина текста, переведен в отдельную переменную для ускорения работы команды
     def __init__(self, text):
         self.pos = 0
         self.text = text
         self.text_length = len(text)
 
+    # Пропускает символы пробела, переноса и т.д., которые не имеют значения в json
     def skip_space(self):
         while self.pos < self.text_length and self.text[self.pos] in {' ', '\t', '\n', '\r'}:
             self.pos += 1
 
+    # Самая функция парса
     def parse(self):
+        # Пропускаем спейсы
         self.skip_space()
+        # файл json содержит базу, которая является каким-то объектом
         base = self.parse_value()
+        # Опять пропуск спейсов
         self.skip_space()
+        # Если после пропуска спейса и парсинга базы что то ещё осталось, то вызываем ошибку
         if self.pos < self.text_length:
             raise ValueError("Ошибка в записи")
         return base
 
+    # Парсим значение
     def parse_value(self):
         char = self.text[self.pos]
 
@@ -49,6 +58,7 @@ class JSONParcer:
 
 
     def parse_string(self):
+        # Нужно для parse_object ведь ключ могут являться только строками, если ключ не строка, то будет ошибка
         if self.text[self.pos] != '"':
             raise ValueError("Ожидалась строка")
         
@@ -61,6 +71,7 @@ class JSONParcer:
                 self.pos += 1
                 return string
             elif char == '\\':
+                # Видем символ экранирования
                 self.pos += 1
                 char = self.text[self.pos]
                 string += self.ESCAPES[char]
@@ -83,6 +94,7 @@ class JSONParcer:
                 break
 
         num_str = self.text[start:self.pos]
+        # Если начиналось как число но было введено неверно по типу 342sad12 312-123 и т.д.
         try:
             if is_float:
                 return float(num_str)
@@ -115,6 +127,7 @@ class JSONParcer:
                 self.pos += 1
                 self.skip_space()
             else:
+                # Если после value не было запятой то ошибка
                 raise ValueError("Ожидалось \",\" или \"]\"")
     
     def parse_object(self):
