@@ -1,10 +1,11 @@
 class YAMLSerializer:
-    def __init__(self, bin_object):
+    def __init__(self, bin_object, DEBUG=False):
         self.bin_object = bin_object
+        self.DEBUG = DEBUG
 
     def serialize(self):
         depth = 0
-        return self.serialize_value(self.bin_object)["string"]
+        return self.serialize_value(self.bin_object, depth)["string"]
 
     def serialize_dict(self, d, depth=0):
         serial_string = ""
@@ -16,19 +17,21 @@ class YAMLSerializer:
         if depth != 0:
             serial_string += '\n'
 
-        serial_string += " "*2*depth
         
-        depth += 1
+        
 
         dict_items = tuple(d.items())
 
         for i in range(len(dict_items)):
             if i != 0:
                 serial_string += '\n'
+            serial_string += " "*2*depth
             key = dict_items[i][0]
             value = dict_items[i][1]
+            serialized_value = self.serialize_value(value, depth + 1)
             serial_string += self.serialize_string(key)
-            serialized_value = self.serialize_value(value, depth)
+            # if self.DEBUG:
+            #     print(serialized_value)
             serial_string += ":"
             if serialized_value["type"] not in {"dict", "list"}:
                 serial_string += " "
@@ -39,31 +42,39 @@ class YAMLSerializer:
     def serialize_list(self, list_val, depth=0):
         serial_string = ""
 
-        if len(list_val) == 0:
+        if not list_val:
             serial_string += r'[]'
-            return
-        
-        
-        depth += 1
+            return serial_string
 
         for i in range(len(list_val)):
-            if i != 0:
+            value = list_val[i]
+            serialized_value = self.serialize_value(value, depth + 1)
+
+            if depth != 0 or i != 0:
                 serial_string += '\n'
+            
             serial_string += " "*2*(depth-1)
             serial_string += "- "
-            value = list_val[i]
-            serial_string += self.serialize_value(value, depth)["string"]
+            serial_string += serialized_value["string"]
         return serial_string
         
     def serialize_value(self, value, depth=0):
         if type(value) == dict:
-            return {"string" : self.serialize_dict(value, depth), "type" : "dict"}
+            return_val = {"string" : self.serialize_dict(value, depth), "type" : "dict"} 
+            if self.DEBUG:
+                print(return_val)
+            return return_val
         elif type(value) == str:
             return {"string" : self.serialize_string(value), "type" : "str"}
         elif type(value) == list:
             return {"string" : self.serialize_list(value, depth), "type" : "list"}
         elif type(value) == int or type(value) == float:
             return {"string" : self.serialize_number(value), "type" : "number"}
+        elif value in {True, False, None}:
+            return {"string" : self.serialize_special_value(value), "type" : "special_type"}
+        else:
+            print(type(value))
+            raise ValueError("Значение не понятно")
 
     def serialize_string(self, string):
         serial_string = ""
@@ -81,3 +92,7 @@ class YAMLSerializer:
         serial_string += str(number)
         
         return serial_string
+
+    def serialize_special_value(self, value):
+        d = {None : "null", True : "true", False : "false"}
+        return d[value]

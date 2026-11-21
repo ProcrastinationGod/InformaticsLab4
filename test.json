@@ -5,6 +5,10 @@
   "deleted": false,
   "error": null,
   "metrics": {
+    "object2" : {
+      "stuff1" : 1,
+      "stuff2" : 2
+    },
     "count": 0,
     "negative": -42,
     "pi": 3.14159,

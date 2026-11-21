@@ -1,7 +1,10 @@
+from JSONParcer import JSONParcer
+from YAMLSerializer import YAMLSerializer
+
+
 def print_lines():
     print("-"*20)
 
-from JSONParcer import JSONParcer
 
 data = open('schedule.json', encoding='utf-8').read()
 
@@ -12,4 +15,6 @@ print(JSONParcer("{}").parse())
 print_lines()
 
 data = open("test.json", encoding="utf-8").read()
-print(JSONParcer(data).parse())
+parsed_data = JSONParcer(data).parse()
+
+print(YAMLSerializer(parsed_data).serialize())
