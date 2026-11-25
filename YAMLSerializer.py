@@ -24,7 +24,7 @@ class YAMLSerializer:
             if i != 0:
                 serial_string += '\n'
             if not (in_list and i == 0):
-                serial_string += " "*2*depth
+                serial_string += " "*2*(depth - 1)
 
             serial_string += self.serialize_string(key)
             # if self.DEBUG:
@@ -53,7 +53,7 @@ class YAMLSerializer:
                 serial_string += '\n'
 
             if not (in_list and i == 0):
-                serial_string += " "*2*(depth)
+                serial_string += " "*2*(depth - 1)
             serial_string += "- "
             serial_string += serialized_value["string"]
         return serial_string
@@ -85,15 +85,29 @@ class YAMLSerializer:
             raise ValueError("Значение не понятно")
 
     def serialize_string(self, string):
-        serial_string = ""
-        if any(x in string for x in r",:{}"):
-            serial_string += "\'" + string + "\'"
-        elif len(string) != 0:
-            serial_string += str(string)
-        else:
-            serial_string += "\'\'"
+        if len(string) == 0:
+            return "''"
 
-        return serial_string
+        if "\n" in string or "\r" in string or "\t" in string:
+            escaped = string.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+            return f'"{escaped}"'
+
+        special_chars = set(",:{}[]#&*!|>'\"%@`")
+        is_special_word = string.lower() in {"true", "false", "null", "yes", "no", "on", "off", "~"}
+        starts_with_bad_char = string[0] in "-? " or string[-1] == " "
+
+        is_number_like = False
+        try:
+            float(string)
+            is_number_like = True
+        except ValueError:
+            pass
+
+        if (any(ch in special_chars for ch in string) or is_special_word or starts_with_bad_char or is_number_like):
+            escaped = string.replace("'", "''")
+            return f"'{escaped}'"
+
+        return string
 
     def serialize_number(self, number):
         serial_string = ""
