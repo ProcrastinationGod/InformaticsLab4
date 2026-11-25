@@ -80,28 +80,41 @@ class JSONParser:
             self.pos += 1
 
     def parse_number(self):
-        start = self.pos
+        # number   = [ "-" ], digit , { dig it } , [ "." , digit , { digit } ] , [ exponent ] ;
+        str_num = ""
         is_float = False
+        start = self.pos
+        digit_start = self.pos
 
-        while self.pos < self.text_length:
-            char = self.text[self.pos]
-            if char in '0123456789-':
+        if self.text[self.pos] == '-':
+            self.pos += 1
+            digit_start = self.pos
+
+        while self.pos < self.text_length and self.text[self.pos] in '0123456789':
+            self.pos += 1
+        if digit_start == self.pos:
+            raise ValueError(f"Ожидалась цифра на позиции {self.pos}")
+        
+        if self.pos < self.text_length and self.text[self.pos] == '.':
+            is_float = True
+            self.pos += 1
+
+        if self.pos < self.text_length and self.text[self.pos] == '.':
+            is_float = True
+            self.pos += 1
+            digit_start = self.pos
+            while self.pos < self.text_length and self.text[self.pos] in '0123456789':
                 self.pos += 1
-            elif char in '.eE+':
-                is_float = True
-                self.pos += 1
-            else:
-                break
+            if digit_start == self.pos:
+                raise ValueError(f"Ожидалась цифра на позиции {self.pos}")
 
-        num_str = self.text[start:self.pos]
-        # Если начиналось как число но было введено неверно по типу 342sad12 312-123 и т.д.
-        try:
-            if is_float:
-                return float(num_str)
-            return int(num_str)
-        except ValueError:
-            raise ValueError("Число введено неправильно")
+        if self.pos < self.text_length and (self.text[self.pos].isalpha() or self.text[self.pos] in '._'):
+            raise ValueError(f"Некорректный суффикс числа на позиции {self.pos}")
 
+        str_num = self.text[start:self.pos]
+        return float(str_num) if is_float else int(str_num)
+
+        
     def parse_array(self):
         self.pos += 1
         json_array = []

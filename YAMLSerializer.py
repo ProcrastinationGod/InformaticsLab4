@@ -1,100 +1,112 @@
 class YAMLSerializer:
+    # Множества терминальных символов
+    SPECIAL_CHARS = set(",:{}[]#&*!|>'\"%@`")
+    SPECIAL_WORDS = {"true", "false", "null"}
+
     def __init__(self, bin_object, DEBUG=False):
         self.bin_object = bin_object
         self.DEBUG = DEBUG
 
     def serialize(self):
-        depth = 0
-        return self.serialize_value(self.bin_object, depth)["string"]
+        return self.serialize_value(self.bin_object, depth=0)["string"]
 
     def serialize_dict(self, d, depth=0, in_list=False):
-        serial_string = ""
-
         if len(d) == 0:
-            serial_string += r'{}'
-            return serial_string
-             
-        dict_items = tuple(d.items())
+            return "{}"
 
-        for i in range(len(dict_items)):
-            key = dict_items[i][0]
-            value = dict_items[i][1]
-            serialized_value = self.serialize_value(value, depth + 1)
-            
-            if i != 0:
-                serial_string += '\n'
+        lines = []
+        # Если словарь на верхнем уровне (depth == 0), отступ 0.
+        # Если он внутри другого словаря depth уже увеличен на 1, поэтому (depth - 1).
+        # Если он внутри элемента списка (in_list=True), последующие ключи сдвигаются на depth.
+        base_indent = " " * 2 * (depth if in_list else max(0, depth - 1))
+
+        for i, (key, value) in enumerate(d.items()):
+            # Для вложенных значений внутри элемента списка увеличиваем базу отступа
+            next_depth = (depth + 1) if in_list else (depth + 1)
+            serialized_value = self.serialize_value(value, next_depth, in_list=False)
+
+            line = ""
             if not (in_list and i == 0):
-                serial_string += " "*2*(depth - 1)
+                line += base_indent
 
-            serial_string += self.serialize_string(key)
-            # if self.DEBUG:
-            #     print(serialized_value)
-            serial_string += ":"
+            line += self._serialize_key(key) + ":"
+
             if serialized_value["type"] not in {"dict", "list"}:
-                serial_string += " "
+                line += " " + serialized_value["string"]
             else:
-                serial_string += '\n'
-            serial_string += serialized_value["string"]
+                line += "\n" + serialized_value["string"]
 
-        return serial_string
+            lines.append(line)
+
+        return "\n".join(lines)
 
     def serialize_list(self, list_val, depth=0, in_list=False):
-        serial_string = ""
-
         if not list_val:
-            serial_string += r'[]'
-            return serial_string
+            return "[]"
 
-        for i in range(len(list_val)):
-            value = list_val[i]
-            serialized_value = self.serialize_value(value, depth + 1, True)
+        lines = []
+        base_indent = " " * 2 * (depth if in_list else max(0, depth - 1))
 
-            if i != 0:
-                serial_string += '\n'
+        for i, value in enumerate(list_val):
+            next_depth = depth + 1 if in_list else max(1, depth)
+            serialized_value = self.serialize_value(value, next_depth, in_list=True)
 
+            line = ""
             if not (in_list and i == 0):
-                serial_string += " "*2*(depth - 1)
-            serial_string += "- "
-            serial_string += serialized_value["string"]
-        return serial_string
-        
+                line += base_indent
+
+            # Если элемент списка сам является непустым списком, переносим его на новую строку
+            if serialized_value["type"] == "list":
+                line += "-\n" + serialized_value["string"]
+            else:
+                line += "- " + serialized_value["string"]
+
+            lines.append(line)
+
+        return "\n".join(lines)
+
     def serialize_value(self, value, depth=0, in_list=False):
-        if type(value) == dict:
-            return_val = {"string" : self.serialize_dict(value, depth, in_list), "type" : "dict"} 
+        if isinstance(value, dict):
+            res = self.serialize_dict(value, depth, in_list)
             if self.DEBUG:
-                print(return_val)
-            if return_val["string"] == "{}":
-                return {"string" : return_val["string"], "type" : "empty_dict"}
-            return return_val
-        elif type(value) == str:
-            return {"string" : self.serialize_string(value), "type" : "str"}
-        elif type(value) == list:
-            return_val = {"string" : self.serialize_list(value, depth, in_list), "type" : "list"} 
+                print({"string": res, "type": "dict"})
+            return {"string": res, "type": "empty_dict" if res == "{}" else "dict"}
+        elif isinstance(value, str):
+            return {"string": self.serialize_string(value), "type": "str"}
+        elif isinstance(value, list):
+            res = self.serialize_list(value, depth, in_list)
             if self.DEBUG:
-                print(return_val)
-            if return_val["string"] == "[]":
-                return {"string" : return_val["string"], "type" : "empty_list"}
-            return return_val
-        elif type(value) == int or type(value) == float:
-            return {"string" : self.serialize_number(value), "type" : "number"}
-        elif value in {True, False, None}:
-            return {"string" : self.serialize_special_value(value), "type" : "special_type"}
+                print({"string": res, "type": "list"})
+            return {"string": res, "type": "empty_list" if res == "[]" else "list"}
+        elif value is None or isinstance(value, bool):
+            return {"string": self.serialize_special_value(value), "type": "special_type"}
+        elif isinstance(value, (int, float)):
+            return {"string": self.serialize_number(value), "type": "number"}
         else:
             if self.DEBUG:
                 print(type(value))
-            raise ValueError("Значение не понятно")
+            raise ValueError(f"Неподдерживаемый тип значения: {type(value)}")
+
+    def _serialize_key(self, key):
+        if isinstance(key, str):
+            return self.serialize_string(key)
+        elif key is None or isinstance(key, bool):
+            return self.serialize_special_value(key)
+        elif isinstance(key, (int, float)):
+            return self.serialize_number(key)
+        raise ValueError(f"Неподдерживаемый тип ключа: {type(key)}")
 
     def serialize_string(self, string):
         if len(string) == 0:
             return "''"
 
-        if "\n" in string or "\r" in string or "\t" in string:
-            escaped = string.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        if any(ch in string for ch in ("\n", "\r", "\t")):
+            escaped = (
+                string.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+            )
             return f'"{escaped}"'
 
-        special_chars = set(",:{}[]#&*!|>'\"%@`")
-        is_special_word = string.lower() in {"true", "false", "null", "yes", "no", "on", "off", "~"}
-        starts_with_bad_char = string[0] in "-? " or string[-1] == " "
+        is_special_word = string.lower() in self.SPECIAL_WORDS
 
         is_number_like = False
         try:
@@ -103,18 +115,16 @@ class YAMLSerializer:
         except ValueError:
             pass
 
-        if (any(ch in special_chars for ch in string) or is_special_word or starts_with_bad_char or is_number_like):
+        if any(ch in self.SPECIAL_CHARS for ch in string) or is_special_word or is_number_like:
             escaped = string.replace("'", "''")
             return f"'{escaped}'"
 
         return string
 
     def serialize_number(self, number):
-        serial_string = ""
-        serial_string += str(number)
-        
-        return serial_string
+        return str(number)
 
     def serialize_special_value(self, value):
-        d = {None : "null", True : "true", False : "false"}
-        return d[value]
+        if value is None:
+            return "null"
+        return "true" if value else "false"
