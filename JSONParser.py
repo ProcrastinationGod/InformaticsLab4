@@ -1,3 +1,4 @@
+
 class JSONParser:
     # ЕСКЕЙП СИМВОЛЫ, ПРИМЕНЯЕТСЯ В parse_string
     ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
@@ -74,42 +75,66 @@ class JSONParser:
                 # Видем символ экранирования
                 self.pos += 1
                 char = self.text[self.pos]
-                string += self.ESCAPES[char]
+                if char == 'u':
+                    hex_digits = self.text[self.pos + 1 : self.pos + 5]
+                    if len(hex_digits) != 4:
+                        raise ValueError("Некорректная \\u-последовательность")
+                    string += chr(int(hex_digits, 16))
+                    self.pos += 4
+                else:
+                    string += self.ESCAPES[char]
+                
             else:
                 string += char
             self.pos += 1
 
     def parse_number(self):
-        # number   = [ "-" ], digit , { dig it } , [ "." , digit , { digit } ] , [ exponent ] ;
-        str_num = ""
+        # number = [ "-" ] , ( "0" | digit1-9 , { digit } ) , [ "." , digit , { digit } ] , [ ( "e" | "E" ) , [ "+" | "-" ] , digit , { digit } ] ;
         is_float = False
         start = self.pos
         digit_start = self.pos
 
-        if self.text[self.pos] == '-':
+        if self.pos < self.text_length and self.text[self.pos] == '-':
             self.pos += 1
             digit_start = self.pos
 
-        while self.pos < self.text_length and self.text[self.pos] in '0123456789':
+        if self.pos < self.text_length and self.text[self.pos] in '123456789':
             self.pos += 1
-        if digit_start == self.pos:
-            raise ValueError(f"Ожидалась цифра на позиции {self.pos}")
-        
-        if self.pos < self.text_length and self.text[self.pos] == '.':
-            is_float = True
-            self.pos += 1
-
-        if self.pos < self.text_length and self.text[self.pos] == '.':
-            is_float = True
-            self.pos += 1
-            digit_start = self.pos
             while self.pos < self.text_length and self.text[self.pos] in '0123456789':
                 self.pos += 1
-            if digit_start == self.pos:
-                raise ValueError(f"Ожидалась цифра на позиции {self.pos}")
+        elif self.pos < self.text_length and self.text[self.pos] == '0':
+            self.pos += 1
+        else:
+            raise ValueError(f"Ожидалась цифра")
 
+        if digit_start == self.pos:
+            raise ValueError(f"Ожидалась цифра")
+
+        # Дробная часть
+        if self.pos < self.text_length and self.text[self.pos] == '.':
+            is_float = True
+            self.pos += 1
+            frac_start = self.pos
+            while self.pos < self.text_length and self.text[self.pos] in '0123456789':
+                self.pos += 1
+            if frac_start == self.pos:
+                raise ValueError(f"Ожидалась цифра после точки")
+
+        # Экспонента
+        if self.pos < self.text_length and self.text[self.pos] in 'eE':
+            is_float = True
+            self.pos += 1
+            if self.pos < self.text_length and self.text[self.pos] in '+-':
+                self.pos += 1
+            exp_start = self.pos
+            while self.pos < self.text_length and self.text[self.pos] in '0123456789':
+                self.pos += 1
+            if exp_start == self.pos:
+                raise ValueError(f"Ожидалась цифра в экспоненте")
+
+        # Некорректный хвост (например, 123abc или 1_000)
         if self.pos < self.text_length and (self.text[self.pos].isalpha() or self.text[self.pos] in '._'):
-            raise ValueError(f"Некорректный суффикс числа на позиции {self.pos}")
+            raise ValueError(f"Некорректный суффикс числа")
 
         str_num = self.text[start:self.pos]
         return float(str_num) if is_float else int(str_num)
