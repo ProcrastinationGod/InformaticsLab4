@@ -1,5 +1,4 @@
 class XMLSerializer:
-    # Явно заданный алфавит терминалов (Sigma)
     DIGITS = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'}
     LETTERS = set(
         "abcdefghijklmnopqrstuvwxyz"
@@ -21,20 +20,17 @@ class XMLSerializer:
         self.bin_object = bin_object
         self.DEBUG = DEBUG
 
-    # Начальный символ S: <xml_doc>
     def serialize(self):
-        obj = self.bin_object
-
-        if isinstance(obj, list):
-            body = self.serialize_value(obj, depth=2, in_dict_key="item")["string"]
-        else:
-            body = self.serialize_value(obj, depth=1)["string"]
+        serialized = self.serialize_value(self.bin_object, depth=1)
+        body = serialized["string"]
+        obj_type = serialized["type"]
 
         if not body:
             return "<root />"
-        if isinstance(obj, (dict, list)):
+        if obj_type in ("dict", "list"):
             return f"<root>\n{body}\n</root>"
         return f"<root>{body}</root>"
+
 
     # Нетерминал <dict>: <element_list> из пар ключ-значение
     def serialize_dict(self, d, depth=0):
@@ -54,10 +50,9 @@ class XMLSerializer:
             value_type = serialized_value["type"]
 
             if not value_string:
-                # Пустое значение (None, {}, [], "") -> самозакрывающийся тег
+                # Пустое значение (None, {}, [], "") - самозакрывающийся тег
                 lines.append(f"{indent}<{serialized_key} />")
             elif value_type == "list":
-                # Непустой список сам формирует повторяющиеся теги <serialized_key>
                 lines.append(value_string)
             elif value_type == "dict":
                 lines.append(f"{indent}<{serialized_key}>\n{value_string}\n{indent}</{serialized_key}>")
@@ -75,26 +70,23 @@ class XMLSerializer:
         lines = []
 
         for value in list_val:
-            if isinstance(value, list):
-                # Вложенный список оборачиваем в тег <in_dict_key>, внутренние элементы получают тег <item>
-                inner = self.serialize_value(value, depth + 1, in_dict_key="item")["string"]
-                if not inner:
-                    lines.append(f"{indent}<{in_dict_key} />")
-                else:
-                    lines.append(f"{indent}<{in_dict_key}>\n{inner}\n{indent}</{in_dict_key}>")
-            else:
-                serialized_value = self.serialize_value(value, depth, in_dict_key=in_dict_key)
-                value_string = serialized_value["string"]
-                value_type = serialized_value["type"]
+            # Увеличиваем depth и сбрасываем ключ на "item" прямо при вызове, если это список
+            next_depth = depth + 1 if isinstance(value, list) else depth
+            next_key = "item" if isinstance(value, list) else in_dict_key
+            
+            serialized = self.serialize_value(value, next_depth, in_dict_key=next_key)
+            value_string = serialized["string"]
+            value_type = serialized["type"]
 
-                if not value_string:
-                    lines.append(f"{indent}<{in_dict_key} />")
-                elif value_type == "dict":
-                    lines.append(f"{indent}<{in_dict_key}>\n{value_string}\n{indent}</{in_dict_key}>")
-                else:
-                    lines.append(f"{indent}<{in_dict_key}>{value_string}</{in_dict_key}>")
+            if not value_string:
+                lines.append(f"{indent}<{in_dict_key} />")
+            elif value_type in ("dict", "list"):
+                lines.append(f"{indent}<{in_dict_key}>\n{value_string}\n{indent}</{in_dict_key}>")
+            else:
+                lines.append(f"{indent}<{in_dict_key}>{value_string}</{in_dict_key}>")
 
         return "\n".join(lines)
+
 
     # Нетерминал <value>: диспетчер выбора продукции
     def serialize_value(self, value, depth=0, in_dict_key="item"):
@@ -129,6 +121,7 @@ class XMLSerializer:
     def serialize_string(self, string):
         return "".join(self.XML_ESCAPES.get(ch, ch) for ch in string)
 
+    # Сериализация ключа 
     def serialize_key(self, key):
         result = "".join(ch if ch in self.NAME_CHARS else "_" for ch in key)
         if not result or result[0] not in self.NAME_START_CHARS:

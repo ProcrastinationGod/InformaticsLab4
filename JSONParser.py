@@ -1,4 +1,3 @@
-
 class JSONParser:
     # ЕСКЕЙП СИМВОЛЫ, ПРИМЕНЯЕТСЯ В parse_string
     ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
@@ -132,7 +131,7 @@ class JSONParser:
             if exp_start == self.pos:
                 raise ValueError(f"Ожидалась цифра в экспоненте")
 
-        # Некорректный хвост (например, 123abc или 1_000)
+        # Некорректный хвост
         if self.pos < self.text_length and (self.text[self.pos].isalpha() or self.text[self.pos] in '._'):
             raise ValueError(f"Некорректный суффикс числа")
 

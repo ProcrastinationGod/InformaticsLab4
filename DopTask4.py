@@ -10,12 +10,11 @@ with open("schedule.json", encoding="utf-8") as f:
 N = 100
 
 def bench(func):
-    best = float("inf")
     t0 = time.perf_counter()
     for i in range(N):
         func()
-    best = min(best, time.perf_counter() - t0)
-    return best
+    t = time.perf_counter() - t0
+    return t
 
 ref = json.loads(json_data)
 parsed = JSONParser(json_data).parse()
