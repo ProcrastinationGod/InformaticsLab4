@@ -1,10 +1,10 @@
-from XMLSerializer import XMLSerializer
 import json
+from XMLSerializer import XMLSerializer
 
-json_data = open("schedule.json",encoding="utf-8").read()
+with open("schedule.json", "r", encoding="utf-8") as f:
+    data_parsed = json.load(f)
 
-data_parsed = json.loads(json_data)
+serialized_data = XMLSerializer(data_parsed).serialize()
 
-serialzed_data = XMLSerializer(data_parsed).serialize()
-
-print(serialzed_data)
+with open("schedule.xml", "w", encoding="utf-8") as f:
+    f.write(serialized_data)

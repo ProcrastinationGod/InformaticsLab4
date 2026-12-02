@@ -1,9 +1,10 @@
 import json
 import yaml
 
-file = open("schedule.json", encoding='utf-8').read()
-data = json.loads(file)
-print(data)
+with open("schedule.json", "r", encoding="utf-8") as f:
+    data = json.load(f)
+
 serialized = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
-print(serialized)
+with open("schedule_lib.yaml", "w", encoding="utf-8") as f:
+    f.write(serialized)
